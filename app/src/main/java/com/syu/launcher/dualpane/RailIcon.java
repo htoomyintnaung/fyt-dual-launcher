@@ -10,7 +10,7 @@ final class RailIcon extends Drawable {
         0xffff786c, // Music: coral
         0xffffc65a, // 360: amber
         0xffffffff, // Apps: white, distinct from MyPorsche green
-        0xffa8b7ff, // Settings: periwinkle
+        0xffa8b7ff, // Media Share: periwinkle
         0xff7fe295  // MyPorsche: hybrid green
     };
     private static final int[] RESOURCES={
@@ -48,6 +48,22 @@ final class RailIcon extends Drawable {
     @Override public int getIntrinsicHeight(){return size;}
     @Override public void draw(Canvas canvas){
         Rect bounds=getBounds();
+        if(kind==4){
+            // Code-native cast/display symbol; no settings gear remains in the rail.
+            canvas.save();canvas.translate(bounds.left,bounds.top);
+            canvas.scale(bounds.width()/32f,bounds.height()/32f);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.2f);
+            paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
+            Path screen=new Path();screen.moveTo(3,12);screen.lineTo(3,6);
+            screen.quadTo(3,4,5,4);screen.lineTo(27,4);screen.quadTo(29,4,29,6);
+            screen.lineTo(29,23);screen.quadTo(29,25,27,25);screen.lineTo(17,25);
+            canvas.drawPath(screen,paint);
+            canvas.drawArc(-9,14,15,38,270,90,false,paint);
+            canvas.drawArc(-4,19,10,33,270,90,false,paint);
+            paint.setStyle(Paint.Style.FILL);canvas.drawCircle(3,26,1.7f,paint);
+            Path play=new Path();play.moveTo(15,9);play.lineTo(22,14.5f);play.lineTo(15,20);play.close();
+            canvas.drawPath(play,paint);canvas.restore();return;
+        }
         if(kind==0){
             // A symmetric forward pointer like the reference, not the vendor's
             // diagonal paper-plane silhouette with an off-center tail.

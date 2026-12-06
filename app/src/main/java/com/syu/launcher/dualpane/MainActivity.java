@@ -107,7 +107,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<2;i++){
             ComponentName c=ComponentName.unflattenFromString(prefs.getString("app"+i,""));
             if(c==null)for(String pkg:defaults[i]){Intent intent=getPackageManager().getLaunchIntentForPackage(pkg);if(intent!=null){c=intent.getComponent();break;}}
-            if(c!=null)try{ActivityInfo info=getPackageManager().getActivityInfo(c,0);panes[i].selection(c,info.loadLabel(getPackageManager()).toString());panes[i].message("Settings → Connect windows",false);}catch(PackageManager.NameNotFoundException e){panes[i].message("Previously selected app is not installed",false);}
+            if(c!=null)try{ActivityInfo info=getPackageManager().getActivityInfo(c,0);panes[i].selection(c,info.loadLabel(getPackageManager()).toString());panes[i].message("Hold Apps → Connect windows",false);}catch(PackageManager.NameNotFoundException e){panes[i].message("Previously selected app is not installed",false);}
         }
     }
     private void updateAccess(){
@@ -151,7 +151,7 @@ public final class MainActivity extends Activity {
     }
     private void leaveCamera(){
         if(!cameraShowing)return;cameraShowing=false;directShowing=false;directPreview.stop();chromeHandler.removeCallbacks(cameraUpdate);hideCameraWindow();
-        panes[0].appName.setText(panes[0].appLabel);panes[0].message("Settings → Connect windows",false);
+        panes[0].appName.setText(panes[0].appLabel);panes[0].message("Hold Apps → Connect windows",false);
         if(started&&backend!=null&&panes[0].component!=null)open(0);rail.selection(layout);
     }
     boolean cameraShowing(){return cameraShowing;}
@@ -482,7 +482,8 @@ public final class MainActivity extends Activity {
         settingsDialog.setOnDismissListener(d->{settingsDialog=null;settingsStatus=null;connectionButton=null;cameraSettingsOpen=false;leftCameraRow=null;rightCameraRow=null;cameraSignalStatus=null;if(started&&!isDestroyed())root.post(this::positionRail);});
         settingsDialog.show();updateAccess();
     }
-    private void castYouTube() {
+    void shareMedia() {
+        if(cameraShowing||directShowing){Toast.makeText(this,"Close the camera view before sharing YouTube",Toast.LENGTH_LONG).show();return;}
         for (PaneView pane : panes) {
             if (!pane.live || pane.component == null ||
                     !"com.google.android.youtube".equals(pane.component.getPackageName())) continue;
@@ -490,13 +491,13 @@ public final class MainActivity extends Activity {
             Display display = surface.getDisplay();
             android.graphics.Rect visible = new android.graphics.Rect();
             if (display == null || display.getDisplayId() != Display.DEFAULT_DISPLAY ||
-                    !surface.getLocalVisibleRect(visible)) break;
+                    !surface.isShown() || !surface.getLocalVisibleRect(visible)) continue;
             int[] location = new int[2];
             surface.getLocationOnScreen(location);
             visible.offset(location[0], location[1]);
             android.graphics.Point size = new android.graphics.Point();
             display.getRealSize(size);
-            if (!visible.intersect(0, 0, size.x, size.y)) break;
+            if (!visible.intersect(0, 0, size.x, size.y)) continue;
             Intent cast = new Intent("mm.technomation.hconnect.action.CAST_DUET_PANE")
                     .setPackage("mm.technomation.hconnect")
                     .putExtra("paneBounds", new int[]{visible.left, visible.top,
@@ -506,6 +507,8 @@ public final class MainActivity extends Activity {
                 startActivityForResult(cast, 7302);
             } catch (ActivityNotFoundException e) {
                 Toast.makeText(this, "Install or update HConnect to cast this pane", Toast.LENGTH_LONG).show();
+            } catch (SecurityException e) {
+                Toast.makeText(this, "HConnect did not allow media sharing. Check its permissions or update it.", Toast.LENGTH_LONG).show();
             }
             return;
         }
@@ -520,7 +523,7 @@ public final class MainActivity extends Activity {
             connectionButton=ui.row(box,"Connect windows","Authorize the display helper for Music and Navigation",null,()->{closeSettings();enableWindows();});
             ui.row(box,"Navigation display size","Scale Maps or your selected navigation app",paneDpi(1)+" DPI",()->editPaneDpi(1));
             ui.row(box,"Music display size","Scale YouTube or your selected music app",paneDpi(0)+" DPI",()->editPaneDpi(0));
-            ui.row(box,"Cast YouTube","Share the current YouTube window with HConnect",null,this::castYouTube);
+            ui.row(box,"Media Share","Share the current YouTube window with HConnect",null,this::shareMedia);
             ui.row(box,"Equal window layout","Give Music and Navigation the same width","50 / 50",()->{layout.equal();prefs.edit().putInt("split",50).putBoolean("music_video_ratio",false).apply();layoutPanes();Toast.makeText(this,"Equal window layout applied",Toast.LENGTH_SHORT).show();});
             ui.row(box,"Reload selected apps","Reconnect the apps selected for both windows",null,()->{closeSettings();if(externalLaunchPending)return;prefs.edit().remove("external_package0").remove("external_package1").apply();if(backend==null){enableWindows();return;}for(int i=0;i<2;i++)if(panes[i].component!=null)open(i);});
             ui.row(box,"Back in Navigation","Send Back to the navigation window",null,()->{if(backend!=null)backend.back(1);});
@@ -580,7 +583,7 @@ public final class MainActivity extends Activity {
         if(backend!=null)backend.closePane(pane);
         panes[pane].selection(selected.component,selected.label);
         prefs.edit().putString("app"+pane,selected.component.flattenToString()).remove("external_package"+pane).apply();
-        if(backend!=null)open(pane);else panes[pane].message("Settings → Connect windows",false);
+        if(backend!=null)open(pane);else panes[pane].message("Hold Apps → Connect windows",false);
         return true;
     }
     private String report(){

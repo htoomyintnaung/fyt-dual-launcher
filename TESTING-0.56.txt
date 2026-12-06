@@ -1,0 +1,26 @@
+DualPane 0.56 — Media Share and Apps settings shortcut
+=====================================================
+
+- Pulled GitHub feature commit 438cd18 (HConnect YouTube pane sharing).
+- Settings rail button replaced with Media Share and a vector cast icon.
+- Tap Apps opens the drawer; long press Apps opens local launcher settings.
+  Accessibility long-click follows the same mapping.
+- Media Share sends the visible hosted YouTube surface bounds and physical
+  screen size to the package-scoped HConnect activity. It requires a compatible
+  HConnect installation; it does not capture media or grant consent itself.
+- Sharing is blocked while a camera view is active. Missing/invisible YouTube
+  panes and missing/inaccessible HConnect activities show guidance.
+- Connection placeholders now point to Hold Apps -> Connect windows.
+
+Verification:
+- Full build and pure-Java suite PASS, including 147 rail gesture checks.
+- API36 emulator integration PASS at 1920x720 and 1280x480 (160 dpi).
+- Tap Apps, timer-based hold, delayed-UP hold, accessibility long-click, and
+  hold release behavior verified. Media Share no longer opens Android settings.
+- Intercepted outgoing HConnect intents have the exact package, action and
+  six pane/screen bounds for either hosted YouTube pane. No-live guard verified.
+- Existing status bar and hybrid battery integration checks PASS.
+- Cast icon screenshot inspected. APK signature verified against the existing
+  launcher certificate (SHA256 76918b0b133c3241e78fe4a80b5948dbc55d1ee2acd1f46479dd73a34b283b7c).
+- Actual HConnect capture/streaming and firmware hardware behavior are NOT
+  tested by the emulator; verify on the head unit while parked.

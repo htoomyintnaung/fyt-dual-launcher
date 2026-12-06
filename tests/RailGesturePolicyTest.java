@@ -16,7 +16,8 @@ public final class RailGesturePolicyTest {
         }
         for(int row=0;row<6;row++){
             RailGesturePolicy p=policy();p.down(row,40,40,1000);eq(-1,p.longPress(1499));
-            int expected=row==0||row==1||row==3||row==4?row*3+2:-1;
+            int expected=row==0||row==1||row==3||row==5?row*3+2:-1;
+            eq(expected>=0?1:0,RailGesturePolicy.supportsLongPress(row)?1:0);
             eq(expected,p.longPress(1500));eq(-1,p.longPress(1600));eq(-1,p.up(row,40,40,1700));
             p.down(row,40,40,2000);eq(expected,p.up(row,40,40,2600)); // delayed main-thread hold callback
             eq(row*3,tap(p,row,2800));

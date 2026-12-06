@@ -10,7 +10,7 @@ final class NavigationRail extends View {
     private final MainActivity host;
     private final Paint paint=new Paint(3);
     private final RailIcon[] icons=new RailIcon[6];
-    private final String[] names={"Navigation","Music","360","MyPorsche","Settings","Apps"};
+    private final String[] names={"Navigation","Music","360","MyPorsche","Media Share","Apps"};
     private final RailGesturePolicy gestures;
     private final android.os.Handler touchHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable hold;
@@ -25,7 +25,7 @@ final class NavigationRail extends View {
     }
     private int hit(MotionEvent e){if(e.getX()<0||e.getX()>=getWidth()||e.getY()<0||e.getY()>=getHeight())return -1;return Math.min(names.length-1,(int)(e.getY()*names.length/getHeight()));}
     void selection(PaneLayout state){selected=host.cameraShowing()?2:state.selected(1)?0:state.selected(0)?1:-1;redraw();}
-    private void activate(int item,int gesture){if(item==0||item==1){int pane=1-item;if(gesture==2)host.choose(pane);else if(gesture==1)host.fullApp(pane);else host.focusPane(pane);}else if(item==2)host.camera();else if(item==3){if(gesture==2)host.switchDashboardDisplay();else host.toggleDashboardScreen();}else if(item==RailGesturePolicy.APPS)host.showApps();else if(item==RailGesturePolicy.SETTINGS){if(gesture==2)host.settings();else host.systemSettings();}}
+    private void activate(int item,int gesture){if(item==0||item==1){int pane=1-item;if(gesture==2)host.choose(pane);else if(gesture==1)host.fullApp(pane);else host.focusPane(pane);}else if(item==2)host.camera();else if(item==3){if(gesture==2)host.switchDashboardDisplay();else host.toggleDashboardScreen();}else if(item==RailGesturePolicy.APPS){if(gesture==2)host.settings();else host.showApps();}else if(item==RailGesturePolicy.MEDIA_SHARE)host.shareMedia();}
     private void dispatch(int action){if(action<0)return;int gesture=action%3;if(gesture==2)performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);activate(action/3,gesture);}
     @Override public boolean onTouchEvent(MotionEvent e){
         int item=hit(e);
@@ -67,8 +67,8 @@ final class NavigationRail extends View {
             node.addAction(AccessibilityNodeInfo.ACTION_CLICK);node.addAction(accessibilityFocus==id?AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS:AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
             if(id<2){node.setLongClickable(true);node.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK,"Choose app"));node.addAction(new AccessibilityNodeInfo.AccessibilityAction(FULL_ACTION,"Open full app"));}
             if(id==3){node.setLongClickable(true);node.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK,"Switch MyPorsche between primary and secondary display"));}
-            if(id==4){node.setLongClickable(true);node.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK,"Launcher settings"));}return node;
+            if(id==RailGesturePolicy.APPS){node.setLongClickable(true);node.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK,"Launcher settings"));}return node;
         }
-        @Override public boolean performAction(int id,int action,Bundle args){if(id<0||id>=names.length)return false;if(action==AccessibilityNodeInfo.ACTION_CLICK){activate(id,0);return true;}if((id<2||id==3||id==4)&&action==AccessibilityNodeInfo.ACTION_LONG_CLICK){activate(id,2);return true;}if(id<2&&action==FULL_ACTION){activate(id,1);return true;}if(action==AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS||action==AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS){accessibilityFocus=action==AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS?id:-1;AccessibilityEvent event=AccessibilityEvent.obtain(action==AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS?AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED:AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);event.setSource(NavigationRail.this,id);event.setPackageName(host.getPackageName());getParent().requestSendAccessibilityEvent(NavigationRail.this,event);return true;}return false;}
+        @Override public boolean performAction(int id,int action,Bundle args){if(id<0||id>=names.length)return false;if(action==AccessibilityNodeInfo.ACTION_CLICK){activate(id,0);return true;}if(RailGesturePolicy.supportsLongPress(id)&&action==AccessibilityNodeInfo.ACTION_LONG_CLICK){activate(id,2);return true;}if(id<2&&action==FULL_ACTION){activate(id,1);return true;}if(action==AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS||action==AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS){accessibilityFocus=action==AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS?id:-1;AccessibilityEvent event=AccessibilityEvent.obtain(action==AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS?AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED:AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);event.setSource(NavigationRail.this,id);event.setPackageName(host.getPackageName());getParent().requestSendAccessibilityEvent(NavigationRail.this,event);return true;}return false;}
     };}
 }

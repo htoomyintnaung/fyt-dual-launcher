@@ -14,7 +14,7 @@ public final class DashboardIntegration extends Instrumentation {
         Bundle result=new Bundle();
         try{
             if(configurationExpect.equals("recreate")||configurationExpect.equals("preserve")){configurationTest(result);finish(Activity.RESULT_OK,result);return;}
-            if(display<=0&&!configurationExpect.equals("status"))throw new IllegalArgumentException("Secondary display required");
+            if(display<=0&&!configurationExpect.equals("status")&&!configurationExpect.equals("rail"))throw new IllegalArgumentException("Secondary display required");
             java.lang.reflect.Method homeIntent=Class.forName("dev.vehicledashboard.SecondaryHomeReturn").getDeclaredMethod("homeIntent",String.class);
             homeIntent.setAccessible(true);
             Intent homeRequest=(Intent)homeIntent.invoke(null,"com.android.launcher3");
@@ -27,6 +27,13 @@ public final class DashboardIntegration extends Instrumentation {
             Activity primary=startActivitySync(launcher,ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle());
             checkStatusBar(primary,result);
             checkBattery(primary,result);
+            if(configurationExpect.equals("rail")){
+                java.lang.reflect.Field railField=primary.getClass().getDeclaredField("rail");railField.setAccessible(true);
+                android.view.View rail=(android.view.View)railField.get(primary);
+                checkSwappedActions(primary,rail,result);checkMediaShare(primary,rail,result);
+                saveFixture(snapshot(rail),"rail-media-share.png");
+                finish(Activity.RESULT_OK,result);return;
+            }
             if(configurationExpect.equals("status")){finish(Activity.RESULT_OK,result);return;}
             java.lang.reflect.Field policyField=primary.getClass().getDeclaredField("turnPolicy");policyField.setAccessible(true);Object policy=policyField.get(primary);
             for(String side:new String[]{"left","right"}){java.lang.reflect.Field value=policy.getClass().getDeclaredField(side);value.setAccessible(true);if(value.getInt(policy)!=0)throw new AssertionError("Indicator camera default not Off: "+side);}
@@ -233,13 +240,13 @@ public final class DashboardIntegration extends Instrumentation {
             if(bounds.left<margin||rail.getWidth()-bounds.right<margin||bounds.top-i*rail.getHeight()/6<margin-1||(i+1)*rail.getHeight()/6-bounds.bottom<margin-1)throw new AssertionError("Icon margin below 8dp");
         }
         if(rail.getWidth()!=Math.round(117f*primary.getResources().getDisplayMetrics().density))throw new AssertionError("Rail width is not 117dp");
-        String[] expectedNames={"Navigation","Music","360","MyPorsche","Settings","Apps"};
+        String[] expectedNames={"Navigation","Music","360","MyPorsche","Media Share","Apps"};
         for(int i=0;i<6;i++){
             android.view.accessibility.AccessibilityNodeInfo node=rail.getAccessibilityNodeProvider().createAccessibilityNodeInfo(i);
             android.graphics.Rect bounds=new android.graphics.Rect();node.getBoundsInParent(bounds);
             if(node.getContentDescription()==null||bounds.width()<Math.round(48*primary.getResources().getDisplayMetrics().density)||bounds.height()<Math.round(48*primary.getResources().getDisplayMetrics().density))throw new AssertionError("Missing label or undersized target");
             if(!expectedNames[i].contentEquals(node.getContentDescription()))throw new AssertionError("Wrong rail order at "+i);
-            if((i==4&&!node.isLongClickable())||(i==5&&node.isLongClickable()))throw new AssertionError("Settings long-press did not move with icon");
+            if((i==4&&node.isLongClickable())||(i==5&&!node.isLongClickable()))throw new AssertionError("Settings long-press did not move to Apps");
             node.recycle();
         }
         result.putString("rail","PASS: immediate close; queued reopen; long press once; six icons up to 55dp with >=8dp margins; 117dp rail; labeled accessibility targets >=48dp");
@@ -473,23 +480,23 @@ public final class DashboardIntegration extends Instrumentation {
                 if(dialog==null||!dialog.isShowing())throw new AssertionError("Bottom row did not open Apps");
                 dialog.dismiss();
                 // Exercise physical touch dispatch, not the independent accessibility path.
-                y=rail.getHeight()*4.5f/6f;
+                y=rail.getHeight()*5.5f/6f;
                 touch(rail,android.view.MotionEvent.ACTION_DOWN,now+100,now+100,x,y);
                 touch(rail,android.view.MotionEvent.ACTION_UP,now+100,now+100+android.view.ViewConfiguration.getLongPressTimeout()+100,x,y);
                 dialog=(Dialog)settings.get(primary);
-                if(dialog==null||!dialog.isShowing())throw new AssertionError("Row 4 hold did not open launcher settings");
+                if(dialog==null||!dialog.isShowing())throw new AssertionError("Apps hold did not open launcher settings");
                 dialog.dismiss();
             }catch(ReflectiveOperationException e){throw new RuntimeException(e);}
         });
         ActivityMonitor monitor=addMonitor(new IntentFilter(android.provider.Settings.ACTION_SETTINGS),new ActivityResult(Activity.RESULT_CANCELED,null),true);
         try{
             final long heldAt=SystemClock.uptimeMillis();
-            runOnMainSync(()->touch(rail,android.view.MotionEvent.ACTION_DOWN,heldAt,heldAt,rail.getWidth()/2f,rail.getHeight()*4.5f/6f));
+            runOnMainSync(()->touch(rail,android.view.MotionEvent.ACTION_DOWN,heldAt,heldAt,rail.getWidth()/2f,rail.getHeight()*5.5f/6f));
             SystemClock.sleep(android.view.ViewConfiguration.getLongPressTimeout()+150);waitForIdleSync();
             Dialog heldDialog=(Dialog)settings.get(primary);
             if(heldDialog==null||!heldDialog.isShowing())throw new AssertionError("Settings timer-driven held touch did not open local settings");
             if(monitor.getHits()!=0)throw new AssertionError("Long hold launched Android settings");
-            runOnMainSync(()->touch(rail,android.view.MotionEvent.ACTION_UP,heldAt,SystemClock.uptimeMillis(),rail.getWidth()/2f,rail.getHeight()*4.5f/6f));
+            runOnMainSync(()->touch(rail,android.view.MotionEvent.ACTION_UP,heldAt,SystemClock.uptimeMillis(),rail.getWidth()/2f,rail.getHeight()*5.5f/6f));
             if(settings.get(primary)!=heldDialog||!heldDialog.isShowing())throw new AssertionError("Settings hold release generated a second action");
             runOnMainSync(heldDialog::dismiss);
             runOnMainSync(()->{
@@ -497,9 +504,51 @@ public final class DashboardIntegration extends Instrumentation {
                 touch(rail,android.view.MotionEvent.ACTION_DOWN,now,now,x,y);
                 touch(rail,android.view.MotionEvent.ACTION_UP,now,now+30,x,y);
             });
-            if(monitor.getHits()!=1)throw new AssertionError("Row 4 tap did not request Android settings");
+            if(monitor.getHits()!=0)throw new AssertionError("Media Share still opens Android settings");
+            runOnMainSync(()->{
+                if(rail.getAccessibilityNodeProvider().performAction(4,android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK,null))throw new AssertionError("Share has stale settings long action");
+                if(!rail.getAccessibilityNodeProvider().performAction(5,android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK,null))throw new AssertionError("Apps missing accessible settings action");
+            });
+            Dialog accessible=(Dialog)settings.get(primary);
+            if(accessible==null||!accessible.isShowing())throw new AssertionError("Accessible Apps hold did not open settings");
+            runOnMainSync(accessible::dismiss);
         }finally{removeMonitor(monitor);}
-        result.putString("swapped_actions","PASS: bottom tap opens Apps; Settings tap requests system settings; timed physical hold and delayed-UP hold both open local settings exactly once");
+        result.putString("swapped_actions","PASS: Apps tap opens drawer; timed and delayed-UP holds plus accessibility open settings; hold release does not also click; Media Share never opens system settings");
+    }
+    private void checkMediaShare(Activity primary,android.view.View rail,Bundle result)throws Exception{
+        java.lang.reflect.Field panesField=primary.getClass().getDeclaredField("panes");panesField.setAccessible(true);
+        Object[] panes=(Object[])panesField.get(primary);
+        java.lang.reflect.Field live=panes[0].getClass().getDeclaredField("live"),component=panes[0].getClass().getDeclaredField("component"),surfaceField=panes[0].getClass().getDeclaredField("surface");
+        live.setAccessible(true);component.setAccessible(true);surfaceField.setAccessible(true);
+        boolean[] oldLive={live.getBoolean(panes[0]),live.getBoolean(panes[1])};Object[] oldComponents={component.get(panes[0]),component.get(panes[1])};
+        java.util.List<Intent> requests=new java.util.ArrayList<>();
+        ActivityMonitor monitor=new ActivityMonitor(){public ActivityResult onStartActivity(Intent intent){
+            if("mm.technomation.hconnect.action.CAST_DUET_PANE".equals(intent.getAction())){requests.add(new Intent(intent));return new ActivityResult(Activity.RESULT_CANCELED,null);}return null;
+        }};addMonitor(monitor);
+        try{
+            runOnMainSync(()->{try{live.setBoolean(panes[0],false);live.setBoolean(panes[1],false);}catch(Exception e){throw new RuntimeException(e);}
+                rail.getAccessibilityNodeProvider().performAction(4,android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,null);});
+            if(!requests.isEmpty())throw new AssertionError("Shared without a live YouTube pane");
+            for(int pane=0;pane<2;pane++){
+                final int selected=pane;
+                android.view.SurfaceView surface=(android.view.SurfaceView)surfaceField.get(panes[pane]);
+                Rect rect=new Rect();surface.getLocalVisibleRect(rect);int[] xy=new int[2];surface.getLocationOnScreen(xy);rect.offset(xy[0],xy[1]);
+                Point size=new Point();surface.getDisplay().getRealSize(size);rect.intersect(0,0,size.x,size.y);
+                int[] expected={rect.left,rect.top,rect.right,rect.bottom,size.x,size.y};
+                runOnMainSync(()->{try{for(int i=0;i<2;i++)live.setBoolean(panes[i],i==selected);
+                    component.set(panes[selected],new ComponentName("com.google.android.youtube","TestActivity"));
+                    long now=SystemClock.uptimeMillis();float x=rail.getWidth()/2f,y=rail.getHeight()*4.5f/6f;
+                    touch(rail,android.view.MotionEvent.ACTION_DOWN,now,now,x,y);touch(rail,android.view.MotionEvent.ACTION_UP,now,now+30,x,y);
+                }catch(Exception e){throw new RuntimeException(e);}});
+                if(requests.size()!=pane+1)throw new AssertionError("Share tap did not immediately dispatch");
+                Intent sent=requests.get(pane);
+                if(!"mm.technomation.hconnect".equals(sent.getPackage())||!java.util.Arrays.equals(expected,sent.getIntArrayExtra("paneBounds")))throw new AssertionError("Wrong HConnect package or bounds");
+            }
+            android.view.accessibility.AccessibilityNodeInfo share=rail.getAccessibilityNodeProvider().createAccessibilityNodeInfo(4),apps=rail.getAccessibilityNodeProvider().createAccessibilityNodeInfo(5);
+            if(!"Media Share".contentEquals(share.getContentDescription())||share.isLongClickable()||!apps.isLongClickable())throw new AssertionError("Rail metadata");
+            share.recycle();apps.recycle();
+        }finally{removeMonitor(monitor);runOnMainSync(()->{try{for(int i=0;i<2;i++){live.setBoolean(panes[i],oldLive[i]);component.set(panes[i],oldComponents[i]);}}catch(Exception e){throw new RuntimeException(e);}});}
+        result.putString("media_share","PASS: no-live guard; physical tap dispatches package-scoped HConnect intent with exact pane/screen bounds for either hosted YouTube pane; no real capture launched");
     }
     private void touch(android.view.View view,int action,long down,long time,float x,float y){android.view.MotionEvent event=android.view.MotionEvent.obtain(down,time,action,x,y,0);try{view.onTouchEvent(event);}finally{event.recycle();}}
     private void configurationTest(Bundle result)throws Exception{
