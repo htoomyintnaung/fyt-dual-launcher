@@ -43,6 +43,7 @@ A battery icon and percentage appear beside connectivity. Green means inferred c
 3. Long-press **Apps** to open local launcher settings. A normal tap opens the app drawer. Android settings remain available inside local settings.
 4. Use the shell-access / **Connect windows** setup to authorize the on-device helper. Two real hosted app windows need privileged task/display access; installing the APK alone does not grant that access. The built-in connection depends on the head unit's ADB configuration and authorization. No Shizuku companion is required.
 5. Long-press **Navigation** or **Music** to choose an app. A tap adjusts pane emphasis or restores a released pane; a double tap opens the selected app outside the pane.
+   With DualPane 0.57 and a compatible HConnect receiver installed on the head unit, an incoming **Cast Device → Audio + Video** session automatically opens over the visible YouTube pane. Back returns to YouTube. The other pane keeps its current app. If the YouTube pane is unavailable, HConnect uses its ordinary cast invitation.
 6. Tap **MyPorsche** to show/hide it. Long-press to switch between the primary compact column and secondary display.
 7. Tap **Media Share** (the cast-screen icon replacing Settings) to share the visible YouTube pane through HConnect. A compatible HConnect app must be installed. Sharing currently supports the hosted YouTube app, not arbitrary music apps; follow HConnect's consent/setup prompts.
 

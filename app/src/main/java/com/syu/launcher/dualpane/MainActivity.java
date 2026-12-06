@@ -482,6 +482,39 @@ public final class MainActivity extends Activity {
         settingsDialog.setOnDismissListener(d->{settingsDialog=null;settingsStatus=null;connectionButton=null;cameraSettingsOpen=false;leftCameraRow=null;rightCameraRow=null;cameraSignalStatus=null;if(started&&!isDestroyed())root.post(this::positionRail);});
         settingsDialog.show();updateAccess();
     }
+    // Overlay the viewer as a separate task on the existing display. YouTube
+    // stays underneath and becomes visible again when the viewer finishes.
+    private final BroadcastReceiver castReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            String request = intent.getStringExtra("castInvitation");
+            if (request == null || request.length() != 36) return;
+            if (!started || backend == null || cameraShowing || directShowing || updatePreparing ||
+                    externalLaunchPending || settingsDialog != null || appDrawer != null) return;
+            for (PaneView pane : panes) {
+                if (!pane.live || !pane.surface.isShown() || pane.component == null ||
+                        !"com.google.android.youtube".equals(pane.component.getPackageName())) continue;
+                String name = "DualPane-" + android.os.Process.myUid() + "-" + pane.index;
+                for (Display display : getSystemService(android.hardware.display.DisplayManager.class).getDisplays()) {
+                    if (!name.equals(display.getName()) || !display.isValid() || display.getState() == Display.STATE_OFF) continue;
+                    ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
+                    try {
+                        Intent viewer = new Intent().setClassName("mm.technomation.hconnect",
+                                "org.kde.kdeconnect.Plugins.RemoteDisplayPlugin.CastPaneActivity")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK |
+                                        Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                                .putExtra("castInvitation", request);
+                        startActivity(viewer, options.toBundle());
+                        setResultCode(Activity.RESULT_OK);
+                        log("Incoming HConnect cast routed to YouTube display " + display.getDisplayId());
+                    } catch (ActivityNotFoundException | SecurityException e) {
+                        log("Cannot show incoming cast: " + e.getMessage());
+                    }
+                    return;
+                }
+            }
+        }
+    };
+
     void shareMedia() {
         if(cameraShowing||directShowing){Toast.makeText(this,"Close the camera view before sharing YouTube",Toast.LENGTH_LONG).show();return;}
         for (PaneView pane : panes) {
@@ -614,7 +647,10 @@ public final class MainActivity extends Activity {
     }
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){applyFullscreen();if(root!=null)root.post(this::positionRail);}refreshChrome();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);dashboardScreen.retry();}
-    @Override protected void onStart(){super.onStart();started=true;dashboardScreen.start();if(dashboardOnPrimary())dashboardScreen.hide(()->{if(dashboardOnPrimary()&&!prefs.getBoolean("dashboard_hidden",false))setCompactDashboard(true);});if(compactVisible)compactDashboard.start();if(backend!=null)backend.visible(true);if(root!=null)root.post(this::positionRail);queueCameraBounds();startTurnSignals();chromeHandler.post(automaticTick);}
+    @Override protected void onStart(){super.onStart();started=true;
+        registerReceiver(castReceiver, new IntentFilter("mm.technomation.hconnect.action.SHOW_CAST_IN_YOUTUBE"),
+                "mm.technomation.hconnect.permission.ROUTE_CAST", null, Context.RECEIVER_EXPORTED);
+        dashboardScreen.start();if(dashboardOnPrimary())dashboardScreen.hide(()->{if(dashboardOnPrimary()&&!prefs.getBoolean("dashboard_hidden",false))setCompactDashboard(true);});if(compactVisible)compactDashboard.start();if(backend!=null)backend.visible(true);if(root!=null)root.post(this::positionRail);queueCameraBounds();startTurnSignals();chromeHandler.post(automaticTick);}
     @Override protected void onResume(){super.onResume();resumed=true;applyFullscreen();if(updatePreparing){updatePreparing=false;if(shell!=null&&shell.ready())startBackend();}}
     static void parkForUpdate(Runnable complete,java.util.function.Consumer<String> failed){
         MainActivity host=updateHost.get();
@@ -626,7 +662,7 @@ public final class MainActivity extends Activity {
         new Thread(()->{try{for(int i=0;i<2;i++){final int pane=i;BridgeProtocol.run(helper,BridgeProtocol.CLOSE_WAIT,p->p.writeInt(pane));}host.chromeHandler.post(complete);}catch(Exception e){host.chromeHandler.post(()->failed.accept(Hidden.error(e)));}},"Update-task-handoff").start();
     }
     @Override protected void onPause(){resumed=false;if(cameraScanDialog!=null)cameraScanDialog.cancel("Launcher paused");stopAutomaticCamera();super.onPause();}
-    @Override protected void onStop(){compactDashboard.stop();dashboardScreen.stop();started=false;stopAutomaticCamera();stopTurnSignals();chromeHandler.removeCallbacks(automaticTick);chromeHandler.removeCallbacks(cameraUpdate);hideCameraWindow();if(railWindow!=null)railWindow.dismiss();if(backend!=null)backend.visible(false);super.onStop();}
+    @Override protected void onStop(){unregisterReceiver(castReceiver);compactDashboard.stop();dashboardScreen.stop();started=false;stopAutomaticCamera();stopTurnSignals();chromeHandler.removeCallbacks(automaticTick);chromeHandler.removeCallbacks(cameraUpdate);hideCameraWindow();if(railWindow!=null)railWindow.dismiss();if(backend!=null)backend.visible(false);super.onStop();}
     @Override protected void onDestroy(){if(settingsDialog!=null){settingsDialog.setOnDismissListener(null);settingsDialog.dismiss();settingsDialog=null;}if(cameraScanDialog!=null)cameraScanDialog.dismiss();if(appDrawer!=null)appDrawer.dismiss();if(directPreview!=null)directPreview.dispose();hideCameraWindow();chromeHandler.removeCallbacksAndMessages(null);if(railWindow!=null)railWindow.dismiss();if(backend!=null){backend.release();backend=null;}if(shell!=null)shell.stop();super.onDestroy();}
     @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("compact_dashboard",compactVisible);out.putInt("expanded",layout.expanded);super.onSaveInstanceState(out);}
     @Override public void onBackPressed(){if(cameraShowing){cancelAutomaticByUser();leaveCamera();return;}if(layout.expanded>=0){layout.restore();layoutPanes();}else new AlertDialog.Builder(this).setTitle("Leave DualPane?").setMessage("Hosted apps will move to the main display, preserving their existing tasks.").setPositiveButton("Exit",(d,w)->finish()).setNegativeButton("Stay",null).show();}
