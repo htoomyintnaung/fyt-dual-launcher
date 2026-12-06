@@ -547,6 +547,16 @@ public final class MainActivity extends Activity implements UpdateManager.Instal
         }
     };
 
+    void openHConnect() {
+        ComponentName main = new ComponentName("mm.technomation.hconnect",
+                "org.kde.kdeconnect.UserInterface.MainActivity");
+        try {
+            startActivity(Intent.makeMainActivity(main).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Install HConnect to open it", Toast.LENGTH_LONG).show();
+        }
+    }
+
     void shareMedia() {
         if(cameraShowing||directShowing){Toast.makeText(this,"Close the camera view before sharing YouTube",Toast.LENGTH_LONG).show();return;}
         for (PaneView pane : panes) {
@@ -588,7 +598,7 @@ public final class MainActivity extends Activity implements UpdateManager.Instal
             connectionButton=ui.row(box,"Connect windows","Authorize the display helper for Music and Navigation",null,()->{closeSettings();enableWindows();});
             ui.row(box,"Navigation display size","Scale Maps or your selected navigation app",paneDpi(1)+" DPI",()->editPaneDpi(1));
             ui.row(box,"Music display size","Scale YouTube or your selected music app",paneDpi(0)+" DPI",()->editPaneDpi(0));
-            ui.row(box,"Media Share","Share the current YouTube window with HConnect",null,this::shareMedia);
+            ui.row(box,"Media Share","Tap Share to cast the YouTube pane. Hold Share to open HConnect.",null,this::shareMedia);
             ui.row(box,"Equal window layout","Give Music and Navigation the same width","50 / 50",()->{layout.equal();prefs.edit().putInt("split",50).putBoolean("music_video_ratio",false).apply();layoutPanes();Toast.makeText(this,"Equal window layout applied",Toast.LENGTH_SHORT).show();});
             ui.row(box,"Reload selected apps","Reconnect the apps selected for both windows",null,()->{closeSettings();if(externalLaunchPending)return;prefs.edit().remove("external_package0").remove("external_package1").apply();if(backend==null){enableWindows();return;}for(int i=0;i<2;i++)if(panes[i].component!=null)open(i);});
             ui.row(box,"Back in Navigation","Send Back to the navigation window",null,()->{if(backend!=null)backend.back(1);});

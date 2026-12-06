@@ -3,7 +3,7 @@ package com.syu.launcher.dualpane;
 /** Immediate singles; only Navigation/Music combine a second tap into expansion. */
 final class RailGesturePolicy {
     static final int MEDIA_SHARE=4,APPS=5;
-    static boolean supportsLongPress(int item){return item==0||item==1||item==3||item==APPS;}
+    static boolean supportsLongPress(int item){return item==0||item==1||item==3||item==MEDIA_SHARE||item==APPS;}
     private final float touchSlopSquared,doubleSlopSquared;
     private final long doubleTimeout,longTimeout;
     private int down=-1,lastTap=-1;private float downX,downY,lastX,lastY;
