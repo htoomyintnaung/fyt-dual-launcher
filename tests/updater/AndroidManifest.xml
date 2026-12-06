@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.syu.launcher.dualpane.updatertest">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33"/>
+  <application android:label="Updater test"/>
+  <instrumentation android:name="com.syu.launcher.dualpane.UpdaterProbe" android:targetPackage="com.syu.launcher.dualpane"/>
+</manifest>

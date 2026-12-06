@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.syu.launcher.dualpane.dashboardtest">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33"/>
+  <application android:label="Dashboard integration test"/>
+  <instrumentation android:name=".DashboardIntegration" android:targetPackage="com.syu.launcher.dualpane" android:label="Dashboard integration test"/>
+</manifest>

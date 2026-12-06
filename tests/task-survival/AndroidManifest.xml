@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.syu.launcher.dualpane.survivaltest">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33"/>
+  <instrumentation android:name=".TaskSurvivalTest" android:targetPackage="com.syu.launcher.dualpane"/>
+  <application android:label="Task survival tests"/>
+</manifest>

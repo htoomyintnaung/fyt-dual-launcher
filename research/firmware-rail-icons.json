@@ -1,0 +1,43 @@
+{
+  "source_apk": "DualPaneLauncher/vendor/carlauncher/CarLauncher (1).apk",
+  "source_sha256": "032e999665a730dd08946f9b15d703df73a8b6a97eaa2fe3f7965ab7e8eaeede",
+  "appearance": "Vendor31 colored variants shown continuously, not only while pressed.",
+  "icons": [
+    {
+      "role": "navigation",
+      "resource": "ic_navi_p",
+      "member": "res/zs.png",
+      "sha256": "4ec3820d97cd0fb7641a5335589699d10253c8efcb06c960dfb811460f0a3ed8"
+    },
+    {
+      "role": "music",
+      "resource": "ic_media_p",
+      "member": "res/aj.png",
+      "sha256": "bdb825db014f6b2a66ebc0419b8a816509ac48b9b49fb6bd5feeb40b96365796"
+    },
+    {
+      "role": "camera",
+      "resource": "style_host_360",
+      "member": "res/Px.png",
+      "sha256": "3f120413a2d0b3f3bba62a3b24a991b3a2548641b083d5d12f9899d2ede57fa0"
+    },
+    {
+      "role": "apps",
+      "resource": "ic_apps_p",
+      "member": "res/EJ.png",
+      "sha256": "19e93ed6cde95265f78ab02d1d9742f56fd381761c54f5b5cf2212fe2e02a908"
+    },
+    {
+      "role": "settings",
+      "resource": "ic_settings_p",
+      "member": "res/If.png",
+      "sha256": "a9a5fbeab80ab8250ce8fdf4e522ef088dc9f25432d0cc3c8e92ced5f0ec97fc"
+    },
+    {
+      "role": "vehicle",
+      "resource": "ic_car_p",
+      "member": "res/-S.png",
+      "sha256": "b4d08e1a0636dc80b32b53e97116d98a9be4cba6639fb2490df11de332218dd2"
+    }
+  ]
+}

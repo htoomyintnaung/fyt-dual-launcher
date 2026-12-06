@@ -1,0 +1,21 @@
+DualPane 0.55 — Hybrid battery in status bar
+==========================================
+
+- Percentage and vector battery icon at far right, after connectivity.
+- Green: inferred charging; amber: inferred discharging; gray: idle/unknown.
+- Uses MyPorsche's callback 140 SOC and the same 134–139 flow interpretation.
+  These flags are decoder-reported, not a measured battery-current signal.
+- Invalid/missing SOC displays an em dash; conflicting/incomplete energy flags
+  remain neutral. No Android device-battery values or guessed percentages.
+- Shared read-only CAN feed for launcher/drawer/settings status bars; only
+  profile, SOC and six flow callbacks subscribed. Stops when last bar detaches.
+- Disconnects and profile changes clear cached values. Existing MyPorsche
+  behavior and hosted-app lifecycle unchanged.
+
+Verification:
+- Full build/unit suite PASS, including 23 new battery-state assertions.
+- Release signature matches the established launcher signing certificate.
+- API36 emulator status tests PASS at 1920x720 and 1280x480: single-line layout, track,
+  weather/media behavior, 100% bounds, missing state, and three flow colors.
+- Simulated UI screenshots inspected. Real vehicle data still requires testing
+  on the head unit; existing unreported charging cases remain unknown.

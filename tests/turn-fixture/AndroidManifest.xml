@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.syu.ms">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33"/>
+  <application android:label="TEST ONLY - Turn signal service">
+    <service android:name="app.ToolkitService" android:exported="true"/>
+    <receiver android:name="app.ToolkitService$Input" android:exported="true">
+      <intent-filter><action android:name="dev.dualpane.test.TURN"/></intent-filter>
+    </receiver>
+  </application>
+</manifest>

@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.syu.fourcamera2">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="33"/>
+  <application android:label="TEST ONLY - Camera broadcast probe">
+    <receiver android:name=".ProbeReceiver" android:exported="true">
+      <intent-filter><action android:name="FOURCAMERA2_BROADCAST_RECV"/><action android:name="FOURCAMERA2_BROADCAST_VOICE_RECV"/></intent-filter>
+    </receiver>
+  </application>
+</manifest>
