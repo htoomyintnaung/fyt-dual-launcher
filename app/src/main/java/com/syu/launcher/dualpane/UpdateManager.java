@@ -130,7 +130,11 @@ final class UpdateManager {
     private static String sha(File file)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(file)){byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)md.update(b,0,n);}return hex(md.digest());}
     private static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return s.toString();}
     private static String safe(Exception e){String s=e.getMessage();return s==null?e.getClass().getSimpleName():s;}
-    void install(UpdateActivity ui){
+    interface InstallerHost {
+        boolean allowed();
+        void openInstaller(Intent intent);
+    }
+    void install(InstallerHost ui){
         if(ready==null||checking.get()||installing()||!ui.allowed()||!preparing.compareAndSet(false,true))return;
         final JSONObject release=ready;state("Rechecking package before installation…");
         worker.execute(()->{

@@ -10,7 +10,39 @@ import android.view.*;
 import android.widget.*;
 import java.util.*;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends Activity implements UpdateManager.InstallerHost {
+    private final Runnable updateListener = this::offerDownloadedUpdate;
+    private boolean installRequested;
+    private AlertDialog updateOffer;
+
+    private void offerDownloadedUpdate() {
+        UpdateManager updates = UpdateManager.get(this);
+        org.json.JSONObject release = updates.ready;
+        if (!resumed || !hasWindowFocus() || isFinishing() || isDestroyed() || cameraShowing ||
+                directShowing || updateOffer != null || !updates.automatic() || release == null ||
+                updates.checking() || updates.installing()) return;
+        long version = release.optLong("versionCode");
+        if (updates.prefs.getLong("offeredVersion", -1) == version) return;
+        updateOffer = new AlertDialog.Builder(this)
+                .setTitle("DualPane " + release.optString("versionName") + " is ready")
+                .setMessage("The update has been downloaded. Install while parked to restart the launcher.")
+                .setNegativeButton("Later", null)
+                .setPositiveButton("Parked · Install", (dialog, which) -> {
+                    installRequested = true;
+                    updates.install(this);
+                }).create();
+        updateOffer.setOnDismissListener(dialog -> updateOffer = null);
+        updates.prefs.edit().putLong("offeredVersion", version).apply();
+        updateOffer.show();
+    }
+
+    @Override public boolean allowed() {
+        return installRequested && resumed && !cameraShowing && !directShowing && !isFinishing() && !isDestroyed();
+    }
+    @Override public void openInstaller(Intent intent) {
+        startActivityForResult(intent, 701);
+    }
+
     private static java.lang.ref.WeakReference<MainActivity> updateHost=new java.lang.ref.WeakReference<>(null);
     private boolean updatePreparing;
     final PaneView[] panes=new PaneView[2];
@@ -645,13 +677,13 @@ public final class MainActivity extends Activity {
         try{if(!railWindow.isShowing()){railWindow.setWidth(railSpace.getWidth());railWindow.setHeight(railSpace.getHeight());railWindow.showAtLocation(root,Gravity.TOP|Gravity.LEFT,xy[0],xy[1]);}else railWindow.update(xy[0],xy[1],railSpace.getWidth(),railSpace.getHeight());}
         catch(WindowManager.BadTokenException|IllegalArgumentException detached){log("Rail update skipped after window detached: "+detached.getClass().getSimpleName());}
     }
-    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){applyFullscreen();if(root!=null)root.post(this::positionRail);}refreshChrome();}
+    @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus){offerDownloadedUpdate();applyFullscreen();if(root!=null)root.post(this::positionRail);}refreshChrome();}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);dashboardScreen.retry();}
     @Override protected void onStart(){super.onStart();started=true;
         registerReceiver(castReceiver, new IntentFilter("mm.technomation.hconnect.action.SHOW_CAST_IN_YOUTUBE"),
                 "mm.technomation.hconnect.permission.ROUTE_CAST", null, Context.RECEIVER_EXPORTED);
         dashboardScreen.start();if(dashboardOnPrimary())dashboardScreen.hide(()->{if(dashboardOnPrimary()&&!prefs.getBoolean("dashboard_hidden",false))setCompactDashboard(true);});if(compactVisible)compactDashboard.start();if(backend!=null)backend.visible(true);if(root!=null)root.post(this::positionRail);queueCameraBounds();startTurnSignals();chromeHandler.post(automaticTick);}
-    @Override protected void onResume(){super.onResume();resumed=true;applyFullscreen();if(updatePreparing){updatePreparing=false;if(shell!=null&&shell.ready())startBackend();}}
+    @Override protected void onResume(){super.onResume();resumed=true;UpdateManager.get(this).listen(updateListener);UpdateManager.get(this).check(false,null);applyFullscreen();if(updatePreparing){updatePreparing=false;if(shell!=null&&shell.ready())startBackend();}}
     static void parkForUpdate(Runnable complete,java.util.function.Consumer<String> failed){
         MainActivity host=updateHost.get();
         if(host==null||host.isDestroyed()){failed.accept("Open Updates from the launcher settings and try again.");return;}
@@ -661,9 +693,9 @@ public final class MainActivity extends Activity {
         if(helper==null){if(host.shell!=null&&host.shell.connecting()){host.updatePreparing=false;failed.accept("Wait for the window connection to finish, then retry.");}else complete.run();return;}
         new Thread(()->{try{for(int i=0;i<2;i++){final int pane=i;BridgeProtocol.run(helper,BridgeProtocol.CLOSE_WAIT,p->p.writeInt(pane));}host.chromeHandler.post(complete);}catch(Exception e){host.chromeHandler.post(()->failed.accept(Hidden.error(e)));}},"Update-task-handoff").start();
     }
-    @Override protected void onPause(){resumed=false;if(cameraScanDialog!=null)cameraScanDialog.cancel("Launcher paused");stopAutomaticCamera();super.onPause();}
+    @Override protected void onPause(){resumed=false;installRequested=false;UpdateManager.get(this).unlisten(updateListener);if(cameraScanDialog!=null)cameraScanDialog.cancel("Launcher paused");stopAutomaticCamera();super.onPause();}
     @Override protected void onStop(){unregisterReceiver(castReceiver);compactDashboard.stop();dashboardScreen.stop();started=false;stopAutomaticCamera();stopTurnSignals();chromeHandler.removeCallbacks(automaticTick);chromeHandler.removeCallbacks(cameraUpdate);hideCameraWindow();if(railWindow!=null)railWindow.dismiss();if(backend!=null)backend.visible(false);super.onStop();}
-    @Override protected void onDestroy(){if(settingsDialog!=null){settingsDialog.setOnDismissListener(null);settingsDialog.dismiss();settingsDialog=null;}if(cameraScanDialog!=null)cameraScanDialog.dismiss();if(appDrawer!=null)appDrawer.dismiss();if(directPreview!=null)directPreview.dispose();hideCameraWindow();chromeHandler.removeCallbacksAndMessages(null);if(railWindow!=null)railWindow.dismiss();if(backend!=null){backend.release();backend=null;}if(shell!=null)shell.stop();super.onDestroy();}
+    @Override protected void onDestroy(){if(updateOffer!=null)updateOffer.dismiss();if(settingsDialog!=null){settingsDialog.setOnDismissListener(null);settingsDialog.dismiss();settingsDialog=null;}if(cameraScanDialog!=null)cameraScanDialog.dismiss();if(appDrawer!=null)appDrawer.dismiss();if(directPreview!=null)directPreview.dispose();hideCameraWindow();chromeHandler.removeCallbacksAndMessages(null);if(railWindow!=null)railWindow.dismiss();if(backend!=null){backend.release();backend=null;}if(shell!=null)shell.stop();super.onDestroy();}
     @Override protected void onSaveInstanceState(Bundle out){out.putBoolean("compact_dashboard",compactVisible);out.putInt("expanded",layout.expanded);super.onSaveInstanceState(out);}
     @Override public void onBackPressed(){if(cameraShowing){cancelAutomaticByUser();leaveCamera();return;}if(layout.expanded>=0){layout.restore();layoutPanes();}else new AlertDialog.Builder(this).setTitle("Leave DualPane?").setMessage("Hosted apps will move to the main display, preserving their existing tasks.").setPositiveButton("Exit",(d,w)->finish()).setNegativeButton("Stay",null).show();}
     int dp(float x){return Math.round(x*getResources().getDisplayMetrics().density);}

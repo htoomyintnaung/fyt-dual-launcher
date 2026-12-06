@@ -9,7 +9,7 @@ import android.view.*;
 import android.widget.*;
 
 /** A visible, explicitly armed parked session; arming never survives pause/recreation. */
-public final class UpdateActivity extends Activity {
+public final class UpdateActivity extends Activity implements UpdateManager.InstallerHost {
     private UpdateManager updates;private TextView status,details;private Button install;private CheckBox parked,autoInstall;
     private boolean resumed,attempted;
     private final Runnable listener=this::refresh;
@@ -29,7 +29,7 @@ public final class UpdateActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
     }
     private TextView label(String text,int size){TextView t=new TextView(this);t.setText(text);t.setTextSize(size);t.setTextColor(0xffeeeeee);return t;}
-    boolean allowed(){return resumed&&!isFinishing()&&!isDestroyed()&&parked.isChecked();}
+    public boolean allowed(){return resumed&&!isFinishing()&&!isDestroyed()&&parked.isChecked();}
     private void downloadAndInstall(){
         if(!allowed()||updates.checking()||updates.installing())return;
         if(updates.ready!=null){begin();return;}
@@ -45,7 +45,7 @@ public final class UpdateActivity extends Activity {
         install.setEnabled(!updates.installing()&&!updates.checking()&&parked.isChecked());
         if(!attempted&&allowed()&&autoInstall.isChecked()&&updates.ready!=null&&!updates.checking()&&!updates.installing())begin();
     }
-    void openInstaller(Intent intent){startActivityForResult(intent,701);}
+    public void openInstaller(Intent intent){startActivityForResult(intent,701);}
     @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==701)updates.installerReturned();}
     @Override protected void onResume(){super.onResume();resumed=true;updates.listen(listener);updates.check(false,null);}
     @Override protected void onPause(){resumed=false;updates.unlisten(listener);autoInstall.setChecked(false);parked.setChecked(false);super.onPause();}
