@@ -482,6 +482,36 @@ public final class MainActivity extends Activity {
         settingsDialog.setOnDismissListener(d->{settingsDialog=null;settingsStatus=null;connectionButton=null;cameraSettingsOpen=false;leftCameraRow=null;rightCameraRow=null;cameraSignalStatus=null;if(started&&!isDestroyed())root.post(this::positionRail);});
         settingsDialog.show();updateAccess();
     }
+    private void castYouTube() {
+        for (PaneView pane : panes) {
+            if (!pane.live || pane.component == null ||
+                    !"com.google.android.youtube".equals(pane.component.getPackageName())) continue;
+            SurfaceView surface = pane.surface;
+            Display display = surface.getDisplay();
+            android.graphics.Rect visible = new android.graphics.Rect();
+            if (display == null || display.getDisplayId() != Display.DEFAULT_DISPLAY ||
+                    !surface.getLocalVisibleRect(visible)) break;
+            int[] location = new int[2];
+            surface.getLocationOnScreen(location);
+            visible.offset(location[0], location[1]);
+            android.graphics.Point size = new android.graphics.Point();
+            display.getRealSize(size);
+            if (!visible.intersect(0, 0, size.x, size.y)) break;
+            Intent cast = new Intent("mm.technomation.hconnect.action.CAST_DUET_PANE")
+                    .setPackage("mm.technomation.hconnect")
+                    .putExtra("paneBounds", new int[]{visible.left, visible.top,
+                            visible.right, visible.bottom, size.x, size.y});
+            closeSettings();
+            try {
+                startActivityForResult(cast, 7302);
+            } catch (ActivityNotFoundException e) {
+                Toast.makeText(this, "Install or update HConnect to cast this pane", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        Toast.makeText(this, "Open YouTube in a launcher window first", Toast.LENGTH_LONG).show();
+    }
+
     private void settingsSection(int section,LinearLayout box){
         settingsSection=section;settingsStatus=null;connectionButton=null;cameraSettingsOpen=section==2;leftCameraRow=null;rightCameraRow=null;cameraSignalStatus=null;
         CarSettingsDialog ui=settingsDialog;
@@ -490,6 +520,7 @@ public final class MainActivity extends Activity {
             connectionButton=ui.row(box,"Connect windows","Authorize the display helper for Music and Navigation",null,()->{closeSettings();enableWindows();});
             ui.row(box,"Navigation display size","Scale Maps or your selected navigation app",paneDpi(1)+" DPI",()->editPaneDpi(1));
             ui.row(box,"Music display size","Scale YouTube or your selected music app",paneDpi(0)+" DPI",()->editPaneDpi(0));
+            ui.row(box,"Cast YouTube","Share the current YouTube window with HConnect",null,this::castYouTube);
             ui.row(box,"Equal window layout","Give Music and Navigation the same width","50 / 50",()->{layout.equal();prefs.edit().putInt("split",50).putBoolean("music_video_ratio",false).apply();layoutPanes();Toast.makeText(this,"Equal window layout applied",Toast.LENGTH_SHORT).show();});
             ui.row(box,"Reload selected apps","Reconnect the apps selected for both windows",null,()->{closeSettings();if(externalLaunchPending)return;prefs.edit().remove("external_package0").remove("external_package1").apply();if(backend==null){enableWindows();return;}for(int i=0;i<2;i++)if(panes[i].component!=null)open(i);});
             ui.row(box,"Back in Navigation","Send Back to the navigation window",null,()->{if(backend!=null)backend.back(1);});
